@@ -48,10 +48,10 @@ var EX={
 };
 /* [exercice, séries, min, max] */
 var SESS={
-  push:{name:'Push + handstand',prep:1,ex:[['hs',3],['hsbelly',2],['pompes',4],['pike',3],['dips',3],['vacuum',3]]},
-  pull:{name:'Pull + L-sit',ex:[['hang',2],['trac',3],['negtrac',2],['isotrac',2],['rowing',3],['lsit',4],['hollow',2],['curl',1]]},
-  legs:{name:'Jambes + gainage',ex:[['bulg',4],['pistol',3],['rdl',3],['mollets',2],['deadbug',3],['legraise',2]]},
-  full:{name:'Full body + skills',prep:1,note:'Tractions et dips en superset : une série de chacun, puis repos court.',ex:[['hs',4],['trac',4],['dips',4,5,8],['lsit',5],['hollow',3],['planche',2],['isotrac',2]]}
+  push:{name:'Push + handstand',mid:[['hs',2],['pompes',3],['pike',2],['dips',2],['vacuum',2]],min:[['hs',2],['pompes',3],['vacuum',1]],prep:1,ex:[['hs',3],['hsbelly',2],['pompes',4],['pike',3],['dips',3],['vacuum',3]]},
+  pull:{name:'Pull + L-sit',mid:[['hang',1],['trac',3],['isotrac',1],['rowing',2],['lsit',3],['hollow',1]],min:[['trac',3],['lsit',3],['hang',1]],ex:[['hang',2],['trac',3],['negtrac',2],['isotrac',2],['rowing',3],['lsit',4],['hollow',2],['curl',1]]},
+  legs:{name:'Jambes + gainage',mid:[['bulg',3],['pistol',2],['rdl',2],['deadbug',2],['legraise',1]],min:[['bulg',2],['pistol',2],['deadbug',2],['legraise',1]],ex:[['bulg',4],['pistol',3],['rdl',3],['mollets',2],['deadbug',3],['legraise',2]]},
+  full:{name:'Full body + skills',mid:[['hs',3],['trac',3],['dips',3,5,8],['lsit',3],['hollow',2]],min:[['hs',2],['trac',2],['dips',2,5,8],['lsit',2]],prep:1,note:'Tractions et dips en superset : une série de chacun, puis repos court.',ex:[['hs',4],['trac',4],['dips',4,5,8],['lsit',5],['hollow',3],['planche',2],['isotrac',2]]}
 };
 var WEEK={0:{},1:{f:'push',m:'short'},2:{f:'pull',m:'short'},3:{m:'mid'},4:{f:'legs',m:'short'},5:{f:'full',m:'short'},6:{m:'long'}};
 
@@ -65,6 +65,12 @@ var MOB={
     {n:'Grenouille (frog)',secs:120,sides:1,cue:'Genoux écartés, chevilles alignées, recule le bassin vers les talons et pousse activement.'},
     {n:'Papillon',secs:90,sides:1,cue:'Plantes de pieds jointes, dos long, coudes sur les cuisses.'},
     {n:'Compression assise',secs:90,sides:1,cue:'Assis jambes tendues, mains au sol, soulève les talons de quelques centimètres. Prépare le L-sit.'}
+  ]},
+  mini:{n:'Mini',items:[
+    {n:'Chat-vache + cercles de hanches',secs:45,sides:1,cue:'Réveille le bassin et le dos en moins d\'une minute.'},
+    {n:'Fente basse (psoas)',secs:45,sides:2,cue:'Genou arrière au sol, bassin sous le buste, sans cambrer le dos.'},
+    {n:'Grenouille (frog)',secs:75,sides:1,cue:'Genoux écartés, chevilles alignées, recule le bassin vers les talons et pousse activement.'},
+    {n:'Compression assise',secs:45,sides:1,cue:'Assis jambes tendues, mains au sol, soulève les talons de quelques centimètres.'}
   ]},
   mid:{n:'Moyenne',items:[
     {n:'Chat-vache + cercles de hanches',secs:120,sides:1,cue:'Mobilise le bassin et le dos avant les tenues.'},
@@ -144,11 +150,35 @@ var weekNum=function(date){return Math.floor(diffDays(weekStart(date),weekStart(
 var isDeload=function(date){var w=weekNum(date);return w>=7&&w%7===0};
 var setsFor=function(date,base){return isDeload(date)?Math.max(1,Math.ceil(base/2)):base};
 
+/* ---------- trois niveaux par séance : Complet, Moyen, Minimal ---------- */
+var LV={
+  full:{n:'Complet',rf:1,mob:'short',prep:300,txt:'La séance de référence : toutes les séries, repos complets.'},
+  mid:{n:'Moyen',rf:0.75,mob:'mini',prep:300,txt:'Journée chargée : on garde les mouvements clés, moins de séries, repos raccourcis. La mobilité se réduit à 5 minutes.'},
+  min:{n:'Minimal',rf:0.5,mob:'mini',prep:60,txt:'Plan de survie : l\'essentiel, intense, repos courts. Il compte comme une séance faite, parce que la régularité vaut plus qu\'une séance parfaite.'}
+};
+function lvlOf(date){var l=(S.days[date]||{}).lvl;return LV[l]?l:'full'}
+function planOf(date,lvl){
+  var cfg=WEEK[dow(date)];if(!cfg.f)return[];
+  var ss=SESS[cfg.f],l=lvl||lvlOf(date);
+  return (l==='full'?ss.ex:ss[l]||ss.ex).map(function(r){return[r[0],setsFor(date,r[1]),r[2]||EX[r[0]].lo,r[3]||EX[r[0]].hi]});
+}
+function restOf(id,lvl){return Math.max(20,Math.round(EX[id].rest*LV[lvl].rf/5)*5)}
+function estMin(date,lvl){
+  var p=planOf(date,lvl),t=0,cfg=WEEK[dow(date)];
+  if(SESS[cfg.f].prep)t+=LV[lvl].prep;
+  p.forEach(function(r,ei){
+    var e=EX[r[0]],avg=(r[2]+r[3])/2,work=e.k==='s'?avg+8:avg*4+12;
+    for(var i=0;i<r[1];i++){t+=work;if(i<r[1]-1)t+=restOf(r[0],lvl)}
+    if(ei<p.length-1)t+=Math.max(30,Math.round(60*LV[lvl].rf/5)*5);
+  });
+  return Math.max(5,Math.round(t/300)*5);
+}
+
 function progressOf(date){
   var cfg=WEEK[dow(date)];if(!cfg.f)return{tot:0,done:0};
   var d=S.days[date]||{},tot=0,done=0;
-  SESS[cfg.f].ex.forEach(function(r){
-    var n=setsFor(date,r[1]);tot+=n;
+  planOf(date).forEach(function(r){
+    var n=r[1];tot+=n;
     var v=(d.ex&&d.ex[r[0]]&&d.ex[r[0]].v)||[];
     for(var i=0;i<n;i++)if(v[i]>0)done++;
   });
@@ -160,7 +190,7 @@ function dayState(date){
   if(!cfg.f&&!cfg.m)return mobDone?'done':'rest';
   var pr=progressOf(date);
   var forceOk=!cfg.f||pr.done>=pr.tot;
-  var mobOk=!cfg.m||mobDone;
+  var mobOk=!cfg.m||mobDone||(!!cfg.f&&lvlOf(date)!=='full');
   if(forceOk&&mobOk)return 'done';
   if(pr.done>0||mobDone)return 'part';
   return 'none';
@@ -237,6 +267,10 @@ function viewSeance(){
   h+='<section class="head"><p class="eyebrow">'+(wn>=1?'Semaine '+wn+' · ':'')+fmtLong(sel)+'</p><h1>'+title+'</h1>';
   if(cfg.f){
     h+='<div class="bar'+(pr.done>=pr.tot&&pr.tot?' full':'')+'" id="pbar"><i style="width:'+(pr.tot?Math.round(pr.done/pr.tot*100):0)+'%"></i></div><p class="count" id="pcount">'+pr.done+' séries sur '+pr.tot+'</p>';
+    var lv=lvlOf(sel);
+    h+='<div class="tabs" role="group" aria-label="Niveau de la séance">'+['full','mid','min'].map(function(k){
+      return '<button data-act="lvl" data-l="'+k+'" class="'+(k===lv?'on':'')+'" aria-pressed="'+(k===lv)+'">'+LV[k].n+'<small>≈ '+estMin(sel,k)+' min</small></button>';
+    }).join('')+'</div><p class="note lvtxt">'+(lv==='full'?'Journée chargée ? Passe en Moyen ou Minimal. Tu gardes la régularité, et une séance courte vaut mieux qu\'une séance ratée. ':'')+LV[lv].txt+'</p>';
     h+='<button class="btn big" data-act="guide">'+(pr.done>0&&pr.done<pr.tot?'Reprendre la séance guidée':pr.done>=pr.tot?'Refaire la séance guidée':'Démarrer la séance guidée')+'</button>';
   }
   h+='</section>';
@@ -244,13 +278,13 @@ function viewSeance(){
   if(isDeload(sel))h+='<div class="banner"><b>Semaine allégée.</b> Mêmes exercices, moitié des séries, mêmes charges. C\'est là que le corps rattrape son retard.</div>';
   if(cfg.f){
     var S0=SESS[cfg.f];
-    if(S0.note)h+='<p class="note">'+S0.note+'</p>';
+    if(S0.note&&lvlOf(sel)==='full')h+='<p class="note">'+S0.note+'</p>';
     h+='<div class="stack">';
     if(S0.prep){
-      h+='<label class="card chk"><input type="checkbox" data-prep'+(d.prep?' checked':'')+'><span>Échauffement poignets · 5 min<br><small style="font-weight:400;color:var(--muted)">Rotations, appui sur le dos des mains, flexions</small></span></label>';
+      h+='<label class="card chk"><input type="checkbox" data-prep'+(d.prep?' checked':'')+'><span>Échauffement poignets · '+(LV[lvlOf(sel)].prep/60)+' min<br><small style="font-weight:400;color:var(--muted)">Rotations, appui sur le dos des mains, flexions</small></span></label>';
     }
-    S0.ex.forEach(function(r){
-      var id=r[0],e=EX[id],lo=r[2]||e.lo,hi=r[3]||e.hi,n=setsFor(sel,r[1]);
+    planOf(sel).forEach(function(r){
+      var id=r[0],e=EX[id],lo=r[2],hi=r[3],n=r[1];
       var x=(d.ex&&d.ex[id])||{v:[]},sg=suggest(id,sel,n,lo,hi),pl=prevLog(id,sel);
       h+='<article class="card" data-card="'+id+'"><div class="ex-head"><h3>'+e.n+'</h3><span class="tgt">'+targetLabel(id,n,lo,hi)+'</span></div>';
       h+='<p class="sug'+(sg.up?' up':'')+'">'+sg.text+'</p><div class="sets">';
@@ -263,7 +297,7 @@ function viewSeance(){
       h+='</div><details class="geste" data-anim="'+id+'"><summary>Voir le geste</summary><div class="animhost"></div><p>'+e.tip+'</p></details>';
       h+='<details><summary>Niveau suivant</summary><p>'+e.hint+'</p></details></article>';
     });
-    h+=mobCard('short',d);
+    h+=mobCard(LV[lvlOf(sel)].mob,d);
     h+='</div>';
   }else if(cfg.m){
     h+='<div class="stack">'+mobCard(cfg.m,d)+'</div>';
@@ -281,7 +315,7 @@ function viewMob(){
   var cfg=WEEK[dow(sel)],eff=mobSel||cfg.m||'short',d=S.days[sel]||{};
   if(P)return playerHTML();
   var h='<section class="head"><p class="eyebrow">'+fmtLong(sel)+'</p><h1>Mobilité</h1></section>';
-  h+='<div class="tabs" role="group" aria-label="Routine">'+['short','mid','long'].map(function(k){
+  h+='<div class="tabs" role="group" aria-label="Routine">'+['mini','short','mid','long'].map(function(k){
     return '<button data-act="mobsel" data-r="'+k+'" class="'+(k===eff?'on':'')+'" aria-pressed="'+(k===eff)+'">'+MOB[k].n+'<small>'+Math.round(MOB[k].total/60)+' min</small></button>';
   }).join('')+'</div>';
   h+='<p class="note">Étire-toi chaud, après la séance ou après 5 min de mouvement. Chaque position dure environ 2 min. Les routines moyenne et longue utilisent le contract-relax.</p>';
@@ -346,13 +380,13 @@ function viewBilan(){
     var w=avgW(ws),wn=weekNum(ws);
     rows+='<tr><th scope="row">'+(wn>=1?'Semaine '+wn:'Avant départ')+'<small>'+fmtShort(ws)+'</small></th><td>'+fd+' / 4</td><td>'+mb+' / 6</td><td>'+(w?fmt1(w.avg)+' kg':'—')+'</td><td>'+(pn?Math.round(ps/pn)+' g':'—')+'</td></tr>';
   }
-  var allF=0,allM=0;
+  var allF=0,allM=0,lc={full:0,mid:0,min:0};
   Object.keys(S.days).forEach(function(date){
     var cfg=WEEK[dow(date)],dd=S.days[date];
-    if(cfg.f){var pr=progressOf(date);if(pr.tot&&pr.done>=pr.tot)allF++}
+    if(cfg.f){var pr=progressOf(date);if(pr.tot&&pr.done>=pr.tot){allF++;lc[lvlOf(date)]++}}
     if(dd.mob&&dd.mob.done)allM++;
   });
-  return '<section class="head"><p class="eyebrow">Depuis le '+fmtShort(S.start)+'</p><h1>Bilan</h1><p>'+allF+' séance'+(allF>1?'s':'')+' de force complète'+(allF>1?'s':'')+' · '+allM+' routine'+(allM>1?'s':'')+' de mobilité</p></section>'+
+  return '<section class="head"><p class="eyebrow">Depuis le '+fmtShort(S.start)+'</p><h1>Bilan</h1><p>'+allF+' séance'+(allF>1?'s':'')+' de force faite'+(allF>1?'s':'')+' ('+lc.full+' complète'+(lc.full>1?'s':'')+', '+lc.mid+' moyenne'+(lc.mid>1?'s':'')+', '+lc.min+' minimale'+(lc.min>1?'s':'')+') · '+allM+' routine'+(allM>1?'s':'')+' de mobilité</p></section>'+
   '<div class="tablewrap"><table><thead><tr><th>Semaine</th><th>Force</th><th>Mobilité</th><th>Poids</th><th>Protéines</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
   '<h2 class="sectitle">Réglages</h2><div class="stack"><div class="card"><div class="field"><label for="start">Date de départ du programme</label><input id="start" type="date" value="'+S.start+'"></div><p class="count">Choisis un lundi. Une semaine allégée est proposée toutes les 7 semaines.</p>'+
   '<label class="chk"><input type="checkbox" id="optsound"'+(S.sound?' checked':'')+'> Sons des minuteurs</label><label class="chk"><input type="checkbox" id="optvib"'+(S.vib?' checked':'')+'> Vibrations</label></div>'+
@@ -433,17 +467,17 @@ function playerHTML(){
 /* ---------- séance guidée ---------- */
 var G=null,gT=null,gAnim=null;
 function buildSteps(date){
-  var cfg=WEEK[dow(date)],sess=SESS[cfg.f],steps=[];
+  var cfg=WEEK[dow(date)],sess=SESS[cfg.f],steps=[],lv=lvlOf(date),plan=planOf(date);
   if(sess.prep)steps.push({kind:'prep'});
-  sess.ex.forEach(function(r,ei){
-    var id=r[0],n=setsFor(date,r[1]),lo=r[2]||EX[id].lo,hi=r[3]||EX[id].hi;
+  plan.forEach(function(r,ei){
+    var id=r[0],n=r[1],lo=r[2],hi=r[3];
     for(var i=0;i<n;i++){
       steps.push({kind:'work',ex:id,ei:ei,i:i,n:n,lo:lo,hi:hi});
-      if(i<n-1)steps.push({kind:'rest',secs:EX[id].rest,nextEx:id,nextSet:i+2,n:n});
+      if(i<n-1)steps.push({kind:'rest',secs:restOf(id,lv),nextEx:id,nextSet:i+2,n:n});
     }
-    if(ei<sess.ex.length-1){
-      var nid=sess.ex[ei+1][0];
-      steps.push({kind:'rest',secs:60,nextEx:nid,nextSet:1,n:setsFor(date,sess.ex[ei+1][1]),change:true});
+    if(ei<plan.length-1){
+      var nid=plan[ei+1][0];
+      steps.push({kind:'rest',secs:Math.max(30,Math.round(60*LV[lv].rf/5)*5),nextEx:nid,nextSet:1,n:plan[ei+1][1],change:true});
     }
   });
   return steps;
@@ -474,7 +508,7 @@ function enterStep(){
   G.lastBeep=-1;G.beeped=0;G.ph='ready';
   if(!s){renderGuide();return}
   if(s.kind==='rest'){G.end=Date.now()+s.secs*1000}
-  else if(s.kind==='prep'){G.end=Date.now()+300000}
+  else if(s.kind==='prep'){G.end=Date.now()+LV[lvlOf(G.date)].prep*1000}
   else if(s.kind==='work'){
     var x=((S.days[G.date]||{}).ex||{})[s.ex],logged=x&&x.v&&x.v[s.i]>0?x.v[s.i]:0;
     var pl=prevLog(s.ex,G.date);
@@ -493,7 +527,7 @@ function renderGuide(){
   if(!s){
     var pr=progressOf(G.date);
     $('gcrumb').textContent='Terminé';
-    h='<div class="gdone"><h2>Séance terminée</h2><p class="gtarget">'+pr.done+' séries sur '+pr.tot+' notées</p><p class="gtip">Tout est enregistré. Pense à tes 15 minutes de mobilité et à tes protéines.</p><button class="btn big" data-g="finish">Fermer</button></div>';
+    h='<div class="gdone"><h2>Séance terminée</h2><p class="gtarget">'+pr.done+' séries sur '+pr.tot+' notées</p><p class="gtip">Tout est enregistré. '+(lvlOf(G.date)==='full'?'Pense à ta mobilité et à tes protéines.':'Séance '+LV[lvlOf(G.date)].n.toLowerCase()+' faite : la régularité compte. Si tu as 5 minutes, la mini-mobilité complète le tout.')+'</p><button class="btn big" data-g="finish">Fermer</button></div>';
   }else if(s.kind==='prep'){
     $('gcrumb').textContent='Échauffement';
     h='<h2>Poignets</h2><div class="clock" id="gclock">'+mmss(Math.max(0,G.end-Date.now())/1000)+'</div><p class="gtip">Rotations, appui sur le dos des mains, flexions, appui paumes à plat en poussant doucement vers l\'avant. Prends ton temps : les poignets sont la limite n°1 du handstand.</p><button class="btn big" data-g="prepdone">Échauffement terminé</button>';
@@ -506,7 +540,7 @@ function renderGuide(){
     animKey=s.nextEx;
   }else{
     var ex=EX[s.ex],isHold=ex.k==='s',lo=s.lo,hi=s.hi;
-    $('gcrumb').textContent='Exercice '+(s.ei+1)+' sur '+SESS[WEEK[dow(G.date)].f].ex.length+' · série '+(s.i+1)+' sur '+s.n;
+    $('gcrumb').textContent='Exercice '+(s.ei+1)+' sur '+planOf(G.date).length+' · série '+(s.i+1)+' sur '+s.n;
     h='<h2>'+ex.n+'</h2><p class="gtarget">Objectif : '+(lo===hi?lo:lo+'–'+hi)+(isHold?' s':' reps')+'</p>';
     h+='<div class="animhost" id="ganim"></div><p class="gtip">'+ex.tip+'</p><p class="gtip'+(G.sug.up?' sug up':'')+'" style="text-align:left">'+G.sug.text+'</p>';
     if(isHold){
@@ -649,6 +683,7 @@ document.addEventListener('click',function(e){
     paintProgress();
   }
   else if(a==='openmob'){tab='mob';mobSel=b.dataset.r;render();window.scrollTo(0,0)}
+  else if(a==='lvl'){var o=dayObj(sel);if(b.dataset.l==='full')delete o.lvl;else o.lvl=b.dataset.l;touch();render()}
   else if(a==='mobsel'){mobSel=b.dataset.r;render()}
   else if(a==='mobstart'){startPlayer(b.dataset.r)}
   else if(a==='ppause'){togglePause()}
